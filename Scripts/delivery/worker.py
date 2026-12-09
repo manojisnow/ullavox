@@ -12,7 +12,8 @@ import sys
 import tarfile
 
 from core import (CODE_ROOTS, DeliveryError, DOCS, GitHub, ROLES, STATE_BRANCH, commit_sha,
-                  issue_key, patch_paths, require, safe_path, task_id, validate_documents)
+                  issue_key, knowledge_path, patch_paths, require, safe_path, task_id, validate_documents)
+from knowledge import reading_manifest, validate_page, validate_pages
 
 ROOT = Path('/tmp/gh-aw/agent/delivery')
 
@@ -31,11 +32,12 @@ def source_snapshot(data, destination, key):
             require(len(parts) > 0 and '..' not in parts, 'Unsafe source archive path')
             path = PurePosixPath(*parts[1:]).as_posix()
             java = path.startswith(CODE_ROOTS) and path.endswith('.java')
+            knowledge = knowledge_path(path)
             document = path.startswith('docs/work-items/' + key + '/') and path.endswith('.md')
-            if not (java or document or path in ('README.md', 'pom.xml', 'backend/pom.xml', 'backend/chatapp/pom.xml')):
+            if not (java or knowledge or document or path in ('README.md', 'pom.xml', 'backend/pom.xml', 'backend/chatapp/pom.xml')):
                 continue
             require(member.isfile() and member.size <= 500000, 'Source context must contain regular bounded files')
-            if java:
+            if java or knowledge:
                 safe_path(path)
             count, size = count + 1, size + member.size
             require(count <= 2000 and size <= 30_000_000, 'Source context exceeds pilot limits')
@@ -43,10 +45,13 @@ def source_snapshot(data, destination, key):
             require(not target.exists(), 'Duplicate source archive entry')
             target.parent.mkdir(parents=True, exist_ok=True)
             text = archive.extractfile(member).read().decode('utf-8')
+            if knowledge:
+                validate_page(path, text)
             target.write_text(text)
-            if java:
+            if java or knowledge:
                 baseline[path] = target.read_text()
-    require(bool(baseline), 'Source snapshot contains no Java files')
+    require(any(path.endswith('.java') for path in baseline), 'Source snapshot contains no Java files')
+    validate_pages({p: text for p, text in baseline.items() if knowledge_path(p)})
     return baseline
 
 
@@ -55,9 +60,10 @@ def implementation_diff(text):
     for section in re.split(r'(?=^diff --git )', text, flags=re.M):
         header = section.splitlines()[0] if section else ''
         match = re.fullmatch(r'diff --git a/(\S+) b/(\S+)', header)
-        require(match is not None or not ('.java' in header and any(root in header for root in CODE_ROOTS)),
+        require(match is not None or not (('.java' in header and any(root in header for root in CODE_ROOTS))
+                or 'docs/knowledge/' in header),
                 'Ambiguous Java diff paths require human handling')
-        if match and match[2].startswith(CODE_ROOTS) and match[2].endswith('.java'):
+        if match and ((match[2].startswith(CODE_ROOTS) and match[2].endswith('.java')) or knowledge_path(match[2])):
             patch_paths(section)
             sections.append(section)
     return ''.join(sections)
@@ -81,7 +87,7 @@ def prepare():
             'Only the configured controller App can dispatch worker tasks')
     trusted = Path(os.environ['RUNNER_TEMP']) / 'gh-aw/delivery-trusted'
     trusted.mkdir(parents=True, exist_ok=True)
-    for name in ('core.py', 'worker.py'):
+    for name in ('core.py', 'worker.py', 'knowledge.py'):
         shutil.copyfile(Path(__file__).parent / name, trusted / name)
     shutil.copyfile('.github/workflows/shared/roles/' + task['role'] + '.md', trusted / 'role.md')
     (trusted / 'task.json').write_text(json.dumps(task))
@@ -92,6 +98,7 @@ def prepare():
     # gh handles its existing authentication internally. No credential helper is invoked or overridden.
     baseline = source_snapshot(gh.get('tarball/' + task['source_sha'], binary=True), ROOT / 'source', task['key'])
     (trusted / 'baseline.json').write_text(json.dumps(baseline))
+    (ROOT / 'knowledge.json').write_text(json.dumps(reading_manifest(task['role'], baseline, task['source_sha'])))
     # Reviewers inspect the full implementation against the approved planning merge.
     base = task.get('approved_plan')
     if base:
@@ -120,6 +127,17 @@ def collect_patch(baseline, root, role):
                 if path.suffix == '.java':
                     regular_file(path)
                     current[path.relative_to(root).as_posix()] = path.read_text()
+    knowledge_root = root / 'docs/knowledge'
+    require(not any(p.is_symlink() for p in (root / 'docs', knowledge_root)), 'Knowledge directory symlink rejected')
+    for parent, directories, files in os.walk(knowledge_root, followlinks=False):
+        require(not any((Path(parent) / d).is_symlink() for d in directories), 'Knowledge symlink rejected')
+        for name in files:
+            path = Path(parent) / name
+            relative = path.relative_to(root).as_posix()
+            require(knowledge_path(relative), 'Unsupported knowledge file requires human handling')
+            regular_file(path)
+            current[relative] = path.read_text()
+    validate_pages({p: text for p, text in current.items() if knowledge_path(p)})
     patches = []
     for path in sorted(set(baseline) | set(current)):
         before, after = baseline.get(path), current.get(path)

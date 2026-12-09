@@ -10,6 +10,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+from knowledge import check_repository
 from core import CI_JAVA, CI_PROFILE, DeliveryError, commit_sha, require, task_id
 
 TIMEOUT_SECONDS = 600
@@ -112,6 +113,14 @@ def run():
         match = re.search(r'java.specification.version = (\d+)', version.stderr.decode())
         require(version.returncode == 0 and match is not None and match[1] == CI_JAVA, 'Runner requires Java 25')
         report['java'] = CI_JAVA
+        report['phase'] = 'knowledge'
+        if (root / 'docs/knowledge').exists():
+            try:
+                report['knowledge'] = check_repository(root)
+            except DeliveryError as error:
+                report.update(status='build-failure', failure_kind='knowledge',
+                              reason='Application knowledge validation failed', build_errors=[str(error)])
+                return 1
         report['phase'] = 'verify'
         phase = run_maven(root, evidence)
         report['phases'].append(phase)
