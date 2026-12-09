@@ -58,7 +58,8 @@
         }
       },
       "plan_head": "b796b811a8d4c6230f9556d8f76caed3982ede43",
-      "plan_pr": 52
+      "plan_pr": 52,
+      "jira_sync_error": "Jira progress response was invalid or unavailable; retry reconciliation"
     }
   }
 }
