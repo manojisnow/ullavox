@@ -1,0 +1,20 @@
+name: Verify hosted Jira CLI access
+description: Check project access through the configured official Atlassian CLI.
+runs:
+  using: composite
+  steps:
+    # The trusted controller installs and configures ACLI before this check.
+    - name: Require configured Atlassian CLI
+      shell: bash
+      run: |
+        if ! command -v acli >/dev/null 2>&1; then
+          echo '::error::The controller could not locate the configured Atlassian CLI.'
+          exit 1
+        fi
+    - name: Verify configured CLI can read the Ullavox project
+      shell: bash
+      run: |
+        if ! acli jira workitem search --jql 'project = ULLVX' --limit 1 --json >/dev/null 2>&1; then
+          echo '::error::ACLI access is unavailable. The user must configure or renew hosted Jira access.'
+          exit 1
+        fi

@@ -1,0 +1,123 @@
+name: Ullavox delivery controller
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Reconcile progress, resume a blocked item, or close an item
+        type: choice
+        options: [reconcile, resume, close, recover-planning, adopt-baseline, release-ci-reservations]
+        default: reconcile
+      issue_key:
+        description: Jira key, required only for resume or close
+        type: string
+        required: false
+      baseline_sha:
+        description: Current reviewed main SHA, required only for adopt-baseline
+        type: string
+        required: false
+      ci_run_ids:
+        description: Comma-separated unstarted CI run IDs; only for release-ci-reservations
+        type: string
+        required: false
+  workflow_run:
+    workflows: [Ullavox delivery agent, Ullavox delivery CI, Ullavox delivery review event]
+    types: [completed]
+  pull_request_target:
+    types: [closed, synchronize]
+    branches: [main]
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+concurrency:
+  group: ullavox-delivery-controller
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: >-
+      vars.DELIVERY_ENABLED == 'true' &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.name != 'Ullavox delivery CI' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'skipped') &&
+      (github.event_name != 'issue_comment' || github.event.comment.user.type != 'Bot') &&
+      (github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/qe-signoff ')) &&
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      (github.event_name != 'pull_request_target' || startsWith(github.event.pull_request.head.ref, 'delivery/')) &&
+      (github.event_name != 'pull_request_target' || github.event.action != 'synchronize' || github.event.sender.login != format('{0}[bot]', vars.DELIVERY_APP_SLUG))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Never checkout a PR or execute its scripts in this privileged workflow.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install checksum-pinned Atlassian CLI
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          cli_dir="${RUNNER_TEMP}/ullavox-acli"
+          mkdir -p "$cli_dir"
+          curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 90 \
+            https://acli.atlassian.com/linux/latest/acli_linux_amd64.tar.gz \
+            --output "$cli_dir/acli.tar.gz"
+          # Reviewed Linux amd64 release: 1.3.42-stable. Refuse silent upgrades.
+          printf '%s  %s\n' \
+            '140d0a3a688cec7e1aa209a3592b129669ce983109da063c3539b4a930021967' \
+            "$cli_dir/acli.tar.gz" | sha256sum --check --status
+          tar -xzf "$cli_dir/acli.tar.gz" --strip-components=1 -C "$cli_dir" \
+            acli_1.3.42-stable_linux_amd64/acli
+          chmod 755 "$cli_dir/acli"
+          printf '%s\n' "$cli_dir" >> "$GITHUB_PATH"
+      - name: Configure hosted Jira CLI access
+        id: jira-login
+        shell: bash
+        timeout-minutes: 2
+        env:
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+        run: |
+          set +x
+          if ! printf '%s' "$JIRA_API_TOKEN" | acli jira auth login \
+            --site classicnemo.atlassian.net --email "$JIRA_USER_EMAIL" \
+            --token >/dev/null 2>&1; then
+            echo '::error::Hosted Jira CLI authentication failed. Verify the repository secrets and use a token without scopes.'
+            exit 1
+          fi
+      - name: Check user-configured hosted Jira CLI access
+        uses: ./.github/actions/delivery-jira-access
+      - name: Create repository-scoped controller token
+        id: app
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          client-id: ${{ vars.DELIVERY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DELIVERY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-actions: write
+      - name: Reconcile Jira, reviews, and immutable run evidence
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DELIVERY_ENABLED: ${{ vars.DELIVERY_ENABLED }}
+          DELIVERY_AGENT_LIMIT: ${{ vars.GH_AW_DEFAULT_MAX_AI_CREDITS }}
+          DELIVERY_DETECTION_LIMIT: ${{ vars.GH_AW_DEFAULT_DETECTION_MAX_AI_CREDITS }}
+          DELIVERY_APP_SLUG: ${{ vars.DELIVERY_APP_SLUG }}
+          DELIVERY_APPROVERS: ${{ vars.DELIVERY_APPROVERS || 'manojisnow' }}
+          JIRA_DELIVERY_JQL: ${{ vars.JIRA_DELIVERY_JQL }}
+        run: python3 Scripts/delivery/controller.py
+      - name: Clear hosted Jira CLI session
+        if: always()
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          if command -v acli >/dev/null 2>&1; then
+            if ! acli jira auth logout </dev/null >/dev/null 2>&1; then
+              echo '::warning::CLI session cleanup did not complete; the hosted runner will be discarded.'
+            fi
+          fi
