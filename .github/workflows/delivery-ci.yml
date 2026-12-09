@@ -6,7 +6,6 @@ on:
       - '.github/workflows/delivery-*'
       - '.github/workflows/shared/roles/**'
       - 'Scripts/delivery/**'
-      - 'docs/delivery/**'
       - '.github/actions/delivery-jira-access/**'
       - '.github/workflows/aw.json'
   push:
@@ -15,7 +14,6 @@ on:
       - '.github/workflows/delivery-*'
       - '.github/workflows/shared/roles/**'
       - 'Scripts/delivery/**'
-      - 'docs/delivery/**'
       - '.github/actions/delivery-jira-access/**'
       - '.github/workflows/aw.json'
   workflow_dispatch:

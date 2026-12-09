@@ -600,7 +600,7 @@ class Controller:
         for item in changed:
             path = item['filename']
             test = path.startswith(('backend/chatapp/src/test/java/', 'backend/chatapp/src/test/java/ui/')) and path.endswith('.java')
-            infrastructure = (path.startswith(('Scripts/delivery/', 'docs/delivery/', '.github/workflows/shared/roles/'))
+            infrastructure = (path.startswith(('Scripts/delivery/', '.github/workflows/shared/roles/', '.github/actions/delivery-jira-access/'))
                               or path in ('.github/workflows/delivery-controller.yml', '.github/workflows/delivery-ci.yml',
                                           '.github/workflows/delivery-agent.md', '.github/workflows/delivery-agent.lock.yml',
                                           '.github/workflows/delivery-review-event.yml', '.github/workflows/aw.json'))

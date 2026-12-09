@@ -1,4 +1,4 @@
-"""Java port contracts. Every external command is mocked; no service or model calls."""
+"""Java delivery contracts. Every external command is mocked; no service or model calls."""
 
 import io
 import json
@@ -137,7 +137,7 @@ class JiraCLITests(unittest.TestCase):
 
     def test_only_project_ullvx_with_ready_label_can_be_admitted(self):
         jira = self.adapter()
-        with patch.object(jira, 'command', return_value=[{'key': 'ULLVX-1'}, {'key': 'BDGTR-4'}]) as run, \
+        with patch.object(jira, 'command', return_value=[{'key': 'ULLVX-1'}, {'key': 'OTHER-4'}]) as run, \
              patch.dict('os.environ', {'JIRA_DELIVERY_JQL': 'key = ULLVX-1 OR project = OTHER'}):
             self.assertEqual(jira.issues(), [{'key': 'ULLVX-1'}])
             self.assertIn('project = ULLVX AND labels = ai-ready', run.call_args.args[2])

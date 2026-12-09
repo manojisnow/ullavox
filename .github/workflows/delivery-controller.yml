@@ -54,6 +54,39 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Install checksum-pinned Atlassian CLI
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          cli_dir="${RUNNER_TEMP}/ullavox-acli"
+          mkdir -p "$cli_dir"
+          curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 90 \
+            https://acli.atlassian.com/linux/latest/acli_linux_amd64.tar.gz \
+            --output "$cli_dir/acli.tar.gz"
+          # Reviewed Linux amd64 release: 1.3.42-stable. Refuse silent upgrades.
+          printf '%s  %s\n' \
+            '140d0a3a688cec7e1aa209a3592b129669ce983109da063c3539b4a930021967' \
+            "$cli_dir/acli.tar.gz" | sha256sum --check --status
+          tar -xzf "$cli_dir/acli.tar.gz" --strip-components=1 -C "$cli_dir" \
+            acli_1.3.42-stable_linux_amd64/acli
+          chmod 755 "$cli_dir/acli"
+          printf '%s\n' "$cli_dir" >> "$GITHUB_PATH"
+      - name: Configure hosted Jira CLI access
+        id: jira-login
+        shell: bash
+        timeout-minutes: 2
+        env:
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+        run: |
+          set +x
+          if ! printf '%s' "$JIRA_API_TOKEN" | acli jira auth login \
+            --site classicnemo.atlassian.net --email "$JIRA_USER_EMAIL" \
+            --token >/dev/null 2>&1; then
+            echo '::error::Hosted Jira CLI authentication failed. Verify the repository secrets and use a token without scopes.'
+            exit 1
+          fi
       - name: Check user-configured hosted Jira CLI access
         uses: ./.github/actions/delivery-jira-access
       - name: Create repository-scoped controller token
@@ -78,3 +111,13 @@ jobs:
           DELIVERY_APPROVERS: ${{ vars.DELIVERY_APPROVERS || 'manojisnow' }}
           JIRA_DELIVERY_JQL: ${{ vars.JIRA_DELIVERY_JQL }}
         run: python3 Scripts/delivery/controller.py
+      - name: Clear hosted Jira CLI session
+        if: always()
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          if command -v acli >/dev/null 2>&1; then
+            if ! acli jira auth logout </dev/null >/dev/null 2>&1; then
+              echo '::warning::CLI session cleanup did not complete; the hosted runner will be discarded.'
+            fi
+          fi
