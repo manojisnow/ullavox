@@ -4,7 +4,7 @@
     "ULLVX-1": {
       "key": "ULLVX-1",
       "status": "planning-review",
-      "plan_source": "0fb664dbd499608571d5a681ad9c26cdba33045a",
+      "plan_source": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
       "issue": {
         "key": "ULLVX-1",
         "title": "Limit conversation rename titles to 120 characters",
@@ -57,11 +57,19 @@
           "detection_ai_credits": 0.86829
         }
       },
-      "plan_head": "b796b811a8d4c6230f9556d8f76caed3982ede43",
+      "plan_head": "12ee3b05e49077a8eb98eb6c773f37b6286fa6a9",
       "plan_pr": 52,
       "jira_sync_error": "Jira progress response was invalid or unavailable; retry reconciliation",
       "blocked_stage": "planning-review",
-      "resumes": 1
+      "resumes": 1,
+      "planning_main_updates": [
+        {
+          "previous": "b796b811a8d4c6230f9556d8f76caed3982ede43",
+          "head": "12ee3b05e49077a8eb98eb6c773f37b6286fa6a9",
+          "main_parent": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
+          "verified_against_main": "e2725dc5a06517e6e91a734f97094eea1677ea02"
+        }
+      ]
     }
   }
 }
