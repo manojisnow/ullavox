@@ -1,0 +1,22 @@
+name: User-configured Jira CLI access
+description: Check hosted ACLI access without initiating login or handling credentials.
+runs:
+  using: composite
+  steps:
+    # User-owned setup point: install ACLI and configure its hosted access here.
+    # No authentication commands or credential mappings are supplied by the port.
+    # See docs/delivery/setup.md before enabling DELIVERY_ENABLED.
+    - name: Require configured Atlassian CLI
+      shell: bash
+      run: |
+        if ! command -v acli >/dev/null 2>&1; then
+          echo '::error::Configure hosted ACLI in the delivery-jira-access action before enabling delivery.'
+          exit 1
+        fi
+    - name: Verify configured CLI can read the Ullavox project
+      shell: bash
+      run: |
+        if ! acli jira workitem search --jql 'project = ULLVX' --limit 1 --json >/dev/null 2>&1; then
+          echo '::error::ACLI access is unavailable. The user must configure or renew hosted Jira access.'
+          exit 1
+        fi
