@@ -1,11 +1,17 @@
 package com.example.chatapp.persistence;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.chatapp.controller.ConversationController;
+import com.example.chatapp.controller.GlobalExceptionHandler;
 import com.example.chatapp.controller.dto.ConversationSummary;
 import com.example.chatapp.controller.dto.MessageView;
 import com.example.chatapp.engine.GenerationConfig;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +20,10 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import tools.jackson.databind.ObjectMapper;
 
 @DataJpaTest(
     properties = {
@@ -99,6 +109,53 @@ class ConversationServiceTest {
     Optional<ConversationSummary> renamed = conversationService.rename("c3", "  New Name  ");
     assertTrue(renamed.isPresent());
     assertEquals("New Name", renamed.get().getTitle());
+  }
+
+  @Test
+  void rename_patchPersistsTrimmedBoundariesAndPreservesTitleOnRejection() throws Exception {
+    contextService.addMessage("rename-boundary", "user", "Original");
+    entityManager.flush();
+    entityManager.clear();
+    try (LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean()) {
+      validator.afterPropertiesSet();
+      final MockMvc mvc =
+          MockMvcBuilders.standaloneSetup(new ConversationController(conversationService))
+              .setControllerAdvice(new GlobalExceptionHandler())
+              .setValidator(validator)
+              .build();
+      final ObjectMapper mapper = new ObjectMapper();
+      for (String title : List.of("a".repeat(120), "😀".repeat(120))) {
+        mvc.perform(
+                patch("/api/conversations/rename-boundary")
+                    .contentType("application/json")
+                    .content(
+                        mapper.writeValueAsString(Map.of("title", " \t" + title + "\r\n"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value(title));
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(title, entityManager.find(Conversation.class, "rename-boundary").getTitle());
+      }
+      for (String body :
+          List.of(
+              mapper.writeValueAsString(Map.of("title", "a".repeat(121))),
+              mapper.writeValueAsString(Map.of("title", "😀".repeat(121))),
+              "{\"title\":null}",
+              "{\"title\":\"   \"}")) {
+        conversationService.rename("rename-boundary", "Original");
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(
+                patch("/api/conversations/rename-boundary")
+                    .contentType("application/json")
+                    .content(body))
+            .andExpect(status().isBadRequest());
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(
+            "Original", entityManager.find(Conversation.class, "rename-boundary").getTitle());
+      }
+    }
   }
 
   @Test

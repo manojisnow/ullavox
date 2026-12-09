@@ -2,7 +2,7 @@
 
 Status: Current
 Reviewed: 2026-12-09
-Reviewed-source: `3b19d8355ebd771aca4539848f631a007a476057`
+Reviewed-source: `4dca2819d147b2bfb9ef97c56f98c9dc12d65960`
 
 ## Current contracts
 
@@ -17,10 +17,13 @@ Reviewed-source: `3b19d8355ebd771aca4539848f631a007a476057`
   defaults. Do not treat omission and explicit clearing as equivalent.
 - **CONV-1:** list returns conversation summaries; messages expose renderable user
   and assistant content, omitting intermediate tool rows and empty assistant text.
-- **CONV-2:** rename accepts a nonblank title, trims it before persistence, and
-  returns 200 with a summary or 404 for a nonexistent conversation. The current
-  request DTO defines no maximum title length. A requested new limit is a proposed
-  contract change until implemented and reviewed.
+- **CONV-2:** PATCH rename accepts a nonblank title with at most 120 Unicode code
+  points after Java `String.trim()`. Accepted titles are trimmed before persistence;
+  success returns 200 with a summary, and a valid request for a nonexistent
+  conversation returns 404. Missing, null, empty, blank and oversized titles return
+  400 with a title-keyed validation message before rename service invocation,
+  leaving the saved title unchanged. Supplementary characters count once;
+  combining marks count separately. Other title creation paths are unchanged.
 - **CONV-3:** deleting an inactive conversation returns 204. Active application
   Agent work prevents deletion with 409. Independent saved notes survive, with
   source links removed; see [context/data contracts](context-and-data.md).
