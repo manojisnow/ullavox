@@ -1,5 +1,8 @@
 name: Ullavox delivery review event
 on:
+  pull_request:
+    types: [closed, synchronize]
+    branches: [main]
   pull_request_review:
     types: [submitted, dismissed]
 permissions: {}
@@ -7,10 +10,13 @@ jobs:
   notify:
     if: >-
       vars.DELIVERY_ENABLED == 'true' && startsWith(github.event.pull_request.head.ref, 'delivery/') &&
-      (github.event.action == 'dismissed' || github.event.review.state == 'approved' || github.event.review.state == 'changes_requested')
+      ((github.event_name == 'pull_request_review' &&
+        (github.event.action == 'dismissed' || github.event.review.state == 'approved' || github.event.review.state == 'changes_requested')) ||
+       (github.event_name == 'pull_request' &&
+        (github.event.action == 'closed' || github.event.sender.login != format('{0}[bot]', vars.DELIVERY_APP_SLUG))))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       # This PR-context workflow has no secrets, checkout, or write access.
       # workflow_run wakes the default-branch controller, which rereads GitHub reviews.
-      - run: echo 'Review changed; the controller will reconcile authenticated review state.'
+      - run: echo 'Delivery PR changed; the controller will reconcile authenticated GitHub state.'

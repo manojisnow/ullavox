@@ -12,6 +12,7 @@ import tempfile
 import uuid
 
 from ci_reservations import checkpoint as ci_checkpoint, unstarted_proof
+from planning import clean_main_merges
 
 from core import (CI_PROFILE, CI_JAVA, DeliveryError, DOCS, GitHub, Jira, STATE_BRANCH, WORKFLOW, adf_text,
                   approved_review, clean_detection, commit_sha, issue_key, new_task,
@@ -425,7 +426,17 @@ class Controller:
         number = record['plan_pr' if planning else 'code_pr']
         pr = self.gh.get('pulls/' + str(number))
         head = record['plan_head' if planning else 'code_head']
-        require(pr['head']['sha'] == head, 'PR branch changed outside the controller; reconcile it manually')
+        if pr['head']['sha'] != head:
+            require(planning, 'PR branch changed outside the controller; reconcile it manually')
+            require(pr['head'].get('repo', {}).get('full_name') == self.gh.repo
+                    and pr['head'].get('ref') == 'delivery/plan/' + record['key']
+                    and pr['base'].get('repo', {}).get('full_name') == self.gh.repo
+                    and pr['base'].get('ref') == 'main', 'Planning PR repository or branch changed')
+            updates = clean_main_merges(self.gh, head, pr['head']['sha'], self.control, record['key'])
+            record['plan_head'] = head = commit_sha(pr['head']['sha'])
+            record['plan_source'] = updates[-1]['main_parent']
+            record.setdefault('planning_main_updates', []).extend(updates)
+            self.save()
         reviews, permitted = self.authorized_reviews(number)
         approved = approved_review(reviews, head, permitted)
         if pr['merged']:
