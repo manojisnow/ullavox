@@ -9,13 +9,13 @@ This directory contains the **Spring Boot** backend for Ullavox: a single Maven 
 ## Features
 - REST API for chat, tool calling, and conversation management
 - Integration with Ollama for AI responses (model-agnostic — works with any model you've pulled)
-- Web search tool via DuckDuckGo Instant Answer API
+- Registry-selected web-search tools, with configured legacy or Parallel provider behavior
 - **Persistent chat context** — conversations are stored in SQLite (via Spring Data JPA) and survive restarts; an in-memory implementation also exists and is used in unit tests
 - **Context window management** — long conversations are token-budgeted, with older turns folded into a running summary rather than sent to the model (or dropped) in full every turn
 - Input validation and global exception handling
 - SLF4J logging throughout the stack
 - Configurable CORS and AI parameters
-- **Code quality enforced with Checkstyle, PMD, Spotless, and SpotBugs**
+- **Quality gates use Checkstyle, Spotless and SpotBugs; PMD follows its configured non-failing reporting policy**
 
 ## Backend Structure
 ```
@@ -30,7 +30,10 @@ backend/
 - `service/` — `ChatService`, orchestrates engines and context
 - `engine/` — `ChatEngine`/`OllamaChatEngine` (Ollama integration + tool loop), `ChatContextService` (context abstraction), `ContextWindowManager` (token-budget + summarization logic)
 - `persistence/` — JPA entities (`Conversation`, `ChatMessageEntity`), repositories, `JpaChatContextService` (the default context implementation), `ConversationService` (backs the conversation-management API)
-- `tool/` — `Tool` interface, `ToolRegistry`, `WebSearchTool`
+- `tool/` — registry-selected search/fetch tools and provider clients
+- `context/` — shared context selection, prompt budgets and execution coordination
+- `memory/` — explicit preferences, projects, notes and owner-scoped mutations
+- `agent/` — durable Research lifecycle, bounded execution and evidence
 
 ## Setup & Development
 1. **Install dependencies & build:**
@@ -70,6 +73,14 @@ backend/
    installation, follow [the migration guide](../docs/rename-compatibility.md).
 
    Most of these are also overridable via environment variables — see the [root README](../README.md#manual-configuration).
+
+## Current contracts
+
+Use the [knowledge index](../docs/knowledge/index.md),
+[conversation contracts](../docs/knowledge/contracts/conversations.md),
+[context/data contracts](../docs/knowledge/contracts/context-and-data.md) and
+[Research contracts](../docs/knowledge/contracts/research.md) for current behavior
+and supporting source/tests. The tables below are navigation summaries.
 
 ## REST API
 | Endpoint | Purpose |
