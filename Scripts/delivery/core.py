@@ -258,7 +258,12 @@ class Jira:
 
     def command(self, *args):
         result = subprocess.run(['acli', 'jira', 'workitem', *args], capture_output=True, timeout=90)
-        require(result.returncode == 0, 'ACLI Jira operation failed; user must verify hosted access and board configuration')
+        if result.returncode:
+            # Classify only this known CLI argument error; never publish raw diagnostics.
+            diagnostic = (result.stdout + result.stderr).decode(errors='replace')
+            if args[0] == 'search' and re.search(r"field '[a-z][a-z0-9_]*' is not allowed", diagnostic):
+                raise DeliveryError('ACLI rejected an unsupported search field; update controller field selection')
+            raise DeliveryError('ACLI Jira operation failed; verify configured access and request configuration')
         require(len(result.stdout) <= 2_000_000, 'ACLI response exceeds limit')
         return json.loads(result.stdout) if result.stdout.strip() else None
 
@@ -280,7 +285,7 @@ class Jira:
             jql += ' AND (' + extra + ')'
         jql += ' ORDER BY created ASC'
         rows = self.rows(self.command('search', '--jql', jql, '--fields',
-                         'key,summary,description,updated,issuetype,status', '--paginate', '--json'), 'issues')
+                         'key,summary,description,issuetype,status', '--paginate', '--json'), 'issues')
         require(len(rows) <= 500, 'Jira intake exceeds pilot limit')
         return [r for r in rows if isinstance(r, dict) and KEY.fullmatch(r.get('key', ''))]
 

@@ -143,6 +143,28 @@ class JiraCLITests(unittest.TestCase):
             self.assertIn('project = ULLVX AND labels = ai-ready', run.call_args.args[2])
             self.assertIn('AND (key = ULLVX-1 OR project = OTHER)', run.call_args.args[2])
 
+    def test_intake_uses_fields_accepted_by_pinned_acli_and_allows_no_matches(self):
+        jira = self.adapter()
+        allowed = {'key', 'summary', 'description', 'issuetype', 'status', 'assignee', 'priority'}
+        def search(*args):
+            self.assertEqual(args[0], 'search')
+            requested = set(args[args.index('--fields') + 1].split(','))
+            self.assertLessEqual(requested, allowed)
+            self.assertIn('description', requested)
+            self.assertNotIn('updated', requested)
+            return []
+        with patch.object(jira, 'command', side_effect=search):
+            self.assertEqual(jira.issues(), [])
+
+    def test_unsupported_field_has_fixed_diagnostic_without_printing_cli_output(self):
+        jira = self.adapter()
+        failure = subprocess.CompletedProcess([], 1, b'', b"Error: field 'updated' is not allowed; synthetic private diagnostic")
+        with patch('core.subprocess.run', return_value=failure):
+            with self.assertRaises(DeliveryError) as error:
+                jira.command('search', '--json')
+            self.assertIn('unsupported search field', str(error.exception))
+            self.assertNotIn('private diagnostic', str(error.exception))
+
     def test_existing_comment_marker_prevents_duplicate_without_editing(self):
         jira = self.adapter(); event = 'a' * 64
         with patch.object(jira, 'command', return_value=[{'body': 'Delivery event: '+event}]) as command:
