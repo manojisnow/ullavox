@@ -31,7 +31,8 @@
         "evidence": {},
         "approved_plan": null,
         "code_pr": null
-      }
+      },
+      "jira_event": "fffbb937d4a14814fbb2351ae452b95267d3834ec6b731e103caf12549bc0cf7"
     }
   }
 }
