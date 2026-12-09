@@ -3,7 +3,7 @@
   "items": {
     "ULLVX-1": {
       "key": "ULLVX-1",
-      "status": "blocked",
+      "status": "planning-review",
       "plan_source": "0fb664dbd499608571d5a681ad9c26cdba33045a",
       "issue": {
         "key": "ULLVX-1",
@@ -61,7 +61,7 @@
       "plan_pr": 52,
       "jira_sync_error": "Jira progress response was invalid or unavailable; retry reconciliation",
       "blocked_stage": "planning-review",
-      "blocked_reason": "PR branch changed outside the controller; reconcile it manually"
+      "resumes": 1
     }
   }
 }
