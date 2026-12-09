@@ -12,7 +12,7 @@
       },
       "documents": {},
       "agent_tasks": 1,
-      "ai_credits": 125,
+      "ai_credits": 8.504085,
       "revisions": 0,
       "task": {
         "version": 1,
@@ -32,7 +32,43 @@
         "approved_plan": null,
         "code_pr": null
       },
-      "jira_event": "fffbb937d4a14814fbb2351ae452b95267d3834ec6b731e103caf12549bc0cf7"
+      "jira_event": "fffbb937d4a14814fbb2351ae452b95267d3834ec6b731e103caf12549bc0cf7",
+      "completed_tasks": [
+        {
+          "id": "75c307dca8dd4414ba3f7fbec2e59fa4",
+          "role": "analyst",
+          "run": 48354750498
+        }
+      ],
+      "pending_worker": {
+        "task": {
+          "version": 1,
+          "id": "75c307dca8dd4414ba3f7fbec2e59fa4",
+          "key": "ULLVX-1",
+          "role": "analyst",
+          "source_sha": "0fb664dbd499608571d5a681ad9c26cdba33045a",
+          "control_sha": "0fb664dbd499608571d5a681ad9c26cdba33045a",
+          "issue": {
+            "key": "ULLVX-1",
+            "title": "Limit conversation rename titles to 120 characters",
+            "description": "Description\nThe conversation rename API rejects blank titles but currently has no maximum-length validation. Add a limit to prevent oversized titles from being saved.\nApply this to PATCH /api/conversations/{id}. Measure length after the existing whitespace trimming, counting Unicode code points.\nAcceptance criteria\nTitles containing 1\u2013120 characters after trimming are accepted and saved with surrounding whitespace removed.\n\nTitles exceeding 120 characters return HTTP 400. The existing title remains unchanged.\n\nMissing, null, empty and whitespace-only titles continue to return HTTP 400.\n\nA valid rename request for a nonexistent conversation continues to return HTTP 404.\n\nTest expectations\nCover valid titles, exactly 120 characters, 121 characters, surrounding whitespace, Unicode characters and invalid empty values. Verify invalid requests do not invoke the rename service.\nScope\nJava backend and automated tests only. Preserve the existing response format. No frontend, dependency or database migration changes. Tests must run without live Ollama or external API calls.\n"
+          },
+          "documents": {},
+          "feedback": "",
+          "evidence": {},
+          "approved_plan": null,
+          "code_pr": null
+        },
+        "run": 48354750498
+      },
+      "usage_by_task": {
+        "75c307dca8dd4414ba3f7fbec2e59fa4": {
+          "role": "analyst",
+          "run": 48354750498,
+          "agent_ai_credits": 7.81388,
+          "detection_ai_credits": 0.690205
+        }
+      }
     }
   }
 }
