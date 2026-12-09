@@ -3,7 +3,7 @@
   "items": {
     "ULLVX-1": {
       "key": "ULLVX-1",
-      "status": "planning-review",
+      "status": "validating",
       "plan_source": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
       "issue": {
         "key": "ULLVX-1",
@@ -69,7 +69,28 @@
           "main_parent": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
           "verified_against_main": "e2725dc5a06517e6e91a734f97094eea1677ea02"
         }
-      ]
+      ],
+      "approved_plan": "4dca2819d147b2bfb9ef97c56f98c9dc12d65960",
+      "plan_approved_head": "12ee3b05e49077a8eb98eb6c773f37b6286fa6a9",
+      "ci_jobs": 1,
+      "ci_runs": 1,
+      "ci_head": "4dca2819d147b2bfb9ef97c56f98c9dc12d65960",
+      "ci_id": "5e5c6230fd8640118f0a4aead2e3ef9a",
+      "ci_control_sha": "e2725dc5a06517e6e91a734f97094eea1677ea02",
+      "ci_mode": "baseline",
+      "ci_phase": "preflight",
+      "ci_reservations": {
+        "5e5c6230fd8640118f0a4aead2e3ef9a": {
+          "id": "5e5c6230fd8640118f0a4aead2e3ef9a",
+          "key": "ULLVX-1",
+          "mode": "baseline",
+          "control_sha": "e2725dc5a06517e6e91a734f97094eea1677ea02",
+          "source_sha": "4dca2819d147b2bfb9ef97c56f98c9dc12d65960",
+          "baseline_sha": "4dca2819d147b2bfb9ef97c56f98c9dc12d65960",
+          "slots": 1
+        }
+      },
+      "ci_retries": 0
     }
   }
 }
