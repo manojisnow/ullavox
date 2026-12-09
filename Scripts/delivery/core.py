@@ -40,8 +40,23 @@ KEY = re.compile(r'^ULLVX-[1-9][0-9]*$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
 TASK = re.compile(r'^[0-9a-f]{32}$')
 CI_JAVA = '25'
-CI_PROFILE = 'java25-maven-verify-v1'
+CI_PROFILE = 'java25-maven-knowledge-v2'
 REVIEW_STANDARD = 'ullavox-pr-review-v1'
+
+KNOWLEDGE_FILES = (
+    'index.md', 'product.md', 'architecture.md', 'testing.md', 'glossary.md', 'appendix.md',
+    'contracts/conversations.md', 'contracts/context-and-data.md', 'contracts/research.md',
+    'decisions/index.md', 'decisions/0001-local-data.md', 'decisions/0002-explicit-context.md',
+    'decisions/0003-bounded-research.md', 'decisions/0004-runtime-and-verification.md',
+)
+KNOWLEDGE_ROOT = 'docs/knowledge/'
+
+
+def knowledge_path(path):
+    return isinstance(path, str) and path.startswith(KNOWLEDGE_ROOT) and (
+        path[len(KNOWLEDGE_ROOT):] in KNOWLEDGE_FILES or
+        re.fullmatch(r'decisions/[0-9]{4}-[a-z][a-z0-9-]{0,60}\.md', path[len(KNOWLEDGE_ROOT):]) is not None)
+
 
 
 class DeliveryError(Exception):
@@ -82,7 +97,8 @@ def safe_path(path, tests_only=False):
     roots = TEST_ROOTS if tests_only else CODE_ROOTS
     require(not p.is_absolute() and '..' not in p.parts and '\\' not in path, 'Unsafe patch path')
     require(not any(part.startswith('.') for part in p.parts), 'Hidden paths are protected')
-    require(path.startswith(roots) and path.endswith('.java'), 'Patch touches a protected or unsupported file')
+    require((path.startswith(roots) and path.endswith('.java')) or
+            (not tests_only and knowledge_path(path)), 'Patch touches a protected or unsupported file')
     return path
 
 
@@ -108,7 +124,7 @@ def patch_paths(patch, tests_only=False):
                 safe_path(path, tests_only)
                 if path not in paths:
                     paths.append(path)
-    require(paths and len(paths) <= 40, 'Patch must change between one and forty supported Java files')
+    require(paths and len(paths) <= 40, 'Patch must change between one and forty supported Java or knowledge files')
     return paths
 
 

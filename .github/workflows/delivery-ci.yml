@@ -6,6 +6,8 @@ on:
       - '.github/workflows/delivery-*'
       - '.github/workflows/shared/roles/**'
       - 'Scripts/delivery/**'
+      - 'docs/knowledge/**'
+      - 'docs/history/**'
       - '.github/actions/delivery-jira-access/**'
       - '.github/workflows/aw.json'
   push:
@@ -14,6 +16,8 @@ on:
       - '.github/workflows/delivery-*'
       - '.github/workflows/shared/roles/**'
       - 'Scripts/delivery/**'
+      - 'docs/knowledge/**'
+      - 'docs/history/**'
       - '.github/actions/delivery-jira-access/**'
       - '.github/workflows/aw.json'
   workflow_dispatch:
@@ -56,6 +60,7 @@ jobs:
       - name: Verify controller lifecycle and output contracts without services
         run: |
           python3 -m unittest discover -s Scripts/delivery -p 'test_*.py' -v
+          python3 Scripts/delivery/knowledge.py .
   validation:
     if: >-
       github.event_name == 'workflow_dispatch' &&

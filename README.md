@@ -34,6 +34,12 @@ Open **http://localhost:8080** — done.
 
 ---
 
+## Product and engineering knowledge
+
+Start at the [knowledge index](docs/knowledge/index.md) for product intent, current
+contracts, architecture, decisions, glossary and verification. Earlier designs
+and dated evidence are kept in [history](docs/history/index.md).
+
 ## Prerequisites
 
 For zero-setup quick start:
