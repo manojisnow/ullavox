@@ -3,7 +3,7 @@
   "items": {
     "ULLVX-1": {
       "key": "ULLVX-1",
-      "status": "validating",
+      "status": "queued",
       "plan_source": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
       "issue": {
         "key": "ULLVX-1",
@@ -2448,7 +2448,8 @@
         },
         "url": "https://github.com/manojisnow/ullavox/actions/runs/48422943947",
         "control_sha": "e2725dc5a06517e6e91a734f97094eea1677ea02"
-      }
+      },
+      "next_role": "engineer"
     }
   }
 }
