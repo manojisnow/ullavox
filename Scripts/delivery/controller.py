@@ -639,16 +639,24 @@ class Controller:
                 self.save()
             # Persist milestones before delivery so a Jira outage cannot erase
             # intermediate phases. A remote marker makes replay idempotent.
-            for _ in range(min(len(pending), 10)):
-                message = pending[0]
-                self.jira.announce(record['key'], message['text'], event=message['id'])
-                record['jira_event'] = message['id']
-                pending.pop(0)
-                self.save()
-            if pending:
+            comment_error = None
+            try:
+                for _ in range(min(len(pending), 10)):
+                    message = pending[0]
+                    self.jira.announce(record['key'], message['text'], event=message['id'])
+                    record['jira_event'] = message['id']
+                    pending.pop(0)
+                    self.save()
+            except DeliveryError as error:
+                comment_error = error
+            if pending and comment_error is None:
                 return
+            # Keep the board current even when comment delivery is unavailable.
+            # Queued comments retain their original ordering and event markers.
             if target:
                 self.jira.transition(record['key'], target)
+            if comment_error is not None:
+                raise comment_error
             if record.pop('jira_sync_error', None):
                 self.save()
         except (DeliveryError, KeyError, ValueError, OSError) as error:

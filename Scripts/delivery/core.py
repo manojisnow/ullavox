@@ -63,6 +63,10 @@ class DeliveryError(Exception):
     """A deliberately non-sensitive operator diagnostic."""
 
 
+class JiraJSONError(DeliveryError):
+    """A successful CLI read returned an unreadable JSON response."""
+
+
 def require(condition, message):
     if not condition:
         raise DeliveryError(message)
@@ -286,11 +290,12 @@ class Jira:
         if args[0] == 'transition' or args[:2] == ('comment', 'create'):
             return None
         operation = 'comment list' if args[:2] == ('comment', 'list') else args[0]
-        require(bool(result.stdout.strip()), 'ACLI returned no JSON for ' + operation)
+        if not result.stdout.strip():
+            raise JiraJSONError('ACLI returned no JSON for ' + operation)
         try:
             return json.loads(result.stdout)
         except ValueError:
-            raise DeliveryError('ACLI returned invalid JSON for ' + operation) from None
+            raise JiraJSONError('ACLI returned invalid JSON for ' + operation) from None
 
     @staticmethod
     def rows(value, field):
@@ -330,6 +335,27 @@ class Jira:
         require(current.get('statusCategory', {}).get('key') != 'done', 'Completed Jira items cannot be reopened')
         self.command('transition', '--key', key, '--status', target, '--yes', '--json')
 
+    def comments(self, key):
+        issue_key(key)
+        try:
+            return self.rows(self.command('comment', 'list', '--key', key, '--paginate', '--json'), 'comments')
+        except JiraJSONError:
+            # Use the documented raw comment envelope through the same CLI.
+            # Never guess around banners or treat unreadable history as empty.
+            issue = self.command('view', key, '--fields', 'comment', '--json')
+            require(isinstance(issue, dict) and issue.get('key') == key,
+                    'ACLI comment view needs one exact issue')
+            fields = issue.get('fields')
+            history = fields.get('comment') if isinstance(fields, dict) else None
+            require(isinstance(history, dict) and isinstance(history.get('comments'), list),
+                    'ACLI comment view is missing its comment envelope')
+            total, start = history.get('total'), history.get('startAt')
+            require(type(total) is int and total >= 0 and type(start) is int and start == 0
+                    and total == len(history['comments']) and history.get('isLast', True) is True,
+                    'ACLI comment view returned incomplete history; queued updates retained')
+            print('::notice::Jira comment-list JSON unavailable; verified complete comment view used')
+            return history['comments']
+
     def announce(self, key, text, event=None):
         issue_key(key)
         safe_text(text, 4000)
@@ -337,7 +363,7 @@ class Jira:
         require(event is None or re.fullmatch(r'[0-9a-f]{64}', event), 'Invalid Jira event reference')
         marker = 'Delivery event: ' + event if event else None
         if marker:
-            comments = self.rows(self.command('comment', 'list', '--key', key, '--paginate', '--json'), 'comments')
+            comments = self.comments(key)
             require(all(isinstance(c, dict) for c in comments), 'ACLI comment list contains unsupported entries')
             if any(marker in adf_text(c.get('body')) for c in comments):
                 return
