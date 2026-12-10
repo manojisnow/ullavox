@@ -3,7 +3,7 @@
 from core import commit_sha, issue_key, require
 
 
-def clean_main_merges(gh, recorded, head, main, key):
+def clean_main_merges(gh, recorded, head, main, key, infrastructure_only=False):
     """Return an audit only when every intervening commit is a clean main merge."""
     recorded, head, main = map(commit_sha, (recorded, head, main))
     prefix = 'docs/work-items/' + issue_key(key) + '/'
@@ -40,6 +40,13 @@ def clean_main_merges(gh, recorded, head, main, key):
         paths = set(before) | set(incoming) | set(ancestor) | set(actual)
         require(len(paths) <= 20000, 'Planning merge exceeds tree limit')
         for path in paths:
+            if infrastructure_only and incoming.get(path) != ancestor.get(path):
+                allowed = (path.startswith(('Scripts/delivery/', '.github/workflows/shared/roles/',
+                                           '.github/actions/delivery-jira-access/'))
+                           or path in ('.github/workflows/delivery-controller.yml', '.github/workflows/delivery-ci.yml',
+                                       '.github/workflows/delivery-agent.md', '.github/workflows/delivery-agent.lock.yml',
+                                       '.github/workflows/delivery-review-event.yml', '.github/workflows/aw.json'))
+                require(allowed, 'Implementation main update changes product scope; reconcile with a human')
             left, right, original = before.get(path), incoming.get(path), ancestor.get(path)
             if left == right or right == original:
                 expected = left

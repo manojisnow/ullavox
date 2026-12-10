@@ -92,6 +92,22 @@ def build_errors(log):
     return values[:20]
 
 
+def quality_diagnostics(log):
+    errors = []
+    if 'The following files had format violations:' in log:
+        errors.append('Spotless formatting violations')
+    if re.search(r'(?:You have|There are) [1-9][0-9]* (?:Checkstyle violations|errors reported by Checkstyle)', log):
+        errors.append('Checkstyle violations')
+    if re.search(r'failed with [1-9][0-9]* bugs', log, re.I):
+        errors.append('SpotBugs violations')
+    for match in re.finditer(r'\[ERROR\]\s+(src/(?:main|test)/java/[A-Za-z0-9_/$.-]+\.java)\s*$', log, re.M):
+        if errors and '..' not in match[1]:
+            value = 'Affected file: backend/chatapp/' + match[1]
+            if value not in errors:
+                errors.append(value)
+    return errors[:20]
+
+
 def run():
     source = commit_sha(os.environ['DELIVERY_SOURCE_SHA'])
     mode = os.environ['DELIVERY_CI_MODE']
@@ -124,7 +140,12 @@ def run():
         report['phase'] = 'verify'
         phase = run_maven(root, evidence)
         report['phases'].append(phase)
-        report['build_errors'] = build_errors((evidence / 'maven.log').read_text(errors='replace'))
+        log = (evidence / 'maven.log').read_text(errors='replace')
+        report['build_errors'] = build_errors(log)
+        report['quality_errors'] = quality_diagnostics(log)
+        running = re.findall(r'\[INFO\] Running ([A-Za-z0-9_.$]+)', log)
+        if running:
+            report['last_test'] = running[-1][:300]
         try:
             report['tests'] = junit_reports(root)
         except (DeliveryError, ET.ParseError, ValueError, KeyError):
