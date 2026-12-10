@@ -128,8 +128,7 @@ class ConversationServiceTest {
         mvc.perform(
                 patch("/api/conversations/rename-boundary")
                     .contentType("application/json")
-                    .content(
-                        mapper.writeValueAsString(Map.of("title", " \t" + title + "\r\n"))))
+                    .content(mapper.writeValueAsString(Map.of("title", " \t" + title + "\r\n"))))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.title").value(title));
         entityManager.flush();

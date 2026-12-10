@@ -1,33 +1,39 @@
-# ULLVX-1 implementation
+# ULLVX-1 implementation revision
 
-Status: Implemented, pending CI and review
-source_sha: 4dca2819d147b2bfb9ef97c56f98c9dc12d65960
+Status: Blocked
+source_sha: f9194c98c5df7d3627037e0669eebbbf40a9f38d
 approved_plan: 4dca2819d147b2bfb9ef97c56f98c9dc12d65960
+Code PR: #54
 
-## Changes
+## Feedback and diagnosis
 
-Added `TrimmedTitleLength` and its stateless Jakarta validator in the controller
-DTO package. `RenameRequest.title` retains `@NotBlank` and gains the constraint.
-Validation counts Unicode code points after `String.trim()` and rejects counts
-above 120 without mutating input. Existing controller, persistence and error
-handling remain in use. Updated CONV-2 and the knowledge testing inventory with
-inspected-source metadata.
+Feedback requests repair of CI failures while preserving approved behavior.
+The supplied baseline evidence reports 228 passing tests. Proposed revision
+624b7814aa095e24fa39d14b6097abfcd1ec8b0b reports 232 passing tests, zero failures
+and zero skips, but Maven verify fails. Its build_errors and tests arrays are
+empty. No failing Maven goal, diagnostic, formatting diff, coverage report or
+static-analysis finding is supplied. This evidence also predates the assigned
+source revision.
 
-## Acceptance and developer tests
+Inspected implementation.diff, rename DTO/validator, controller, exception
+handler, service, affected tests and CONV-2. No concrete defect explaining the
+verify failure is established. No source or knowledge changes were made;
+speculative edits could obscure the actual failure.
 
-| AC | Added coverage |
-| --- | --- |
-| AC-1 | Controller accepts short, padded and 120-code-point titles; real-service PATCH test reloads trimmed ASCII and supplementary boundaries. |
-| AC-2 | Controller rejects 121-code-point titles with title-keyed 400 errors and no service interactions; persistence reload proves original title survives rejection. |
-| AC-3 | Missing, null, empty, space-only and control-whitespace requests return 400 without service interactions; persistence covers null and blank rejection. |
-| AC-4 | Valid short and boundary requests for missing IDs retain empty 404 responses; invalid requests reject before lookup. |
-| AC-5 | Supplementary and combining-mark boundaries, plus non-ASCII whitespace distinguishing trim from strip. |
+## AC mapping and tests
 
-Tests added in `ConversationControllerTest` and `ConversationServiceTest`.
-No tests or build tools ran here. Supplied baseline Maven/JUnit evidence reports
-228 passed, zero failed/skipped at source_sha; changed-code evidence remains
-for separate CI.
+Existing controller cases cover AC-1 through AC-5: accepted trimmed boundaries,
+oversized rejection before service invocation, invalid empty values, valid
+missing-ID requests, supplementary characters and combining marks. Existing
+real-service PATCH cases reload persistence to check normalized boundaries and
+unchanged titles after rejection. No tests were added. Tests and builds were
+not executed here; supplied results do not establish that the assigned revision
+passes.
 
-Remaining checks: separate CI Maven verify, human QE review of coverage and
-field-based errors. No additional live-service or frontend manual checks required.
-Blockers: none.
+## Required unblock and remaining checks
+
+Provide revision-bound CI diagnostics identifying the failed Maven goal and
+its relevant quality report or error excerpt for the assigned revision. Human
+triage must supply that evidence before a targeted repair can be justified.
+Feedback remains unresolved. Separate CI must verify the eventual repair;
+human QE review remains pending. No additional manual product check is identified.
