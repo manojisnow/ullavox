@@ -3683,6 +3683,12 @@
           "main_parent": "42eea2f4cbb713b41758be83fb6a183551122abb",
           "verified_against_main": "42eea2f4cbb713b41758be83fb6a183551122abb"
         }
+      ],
+      "jira_pending_events": [
+        {
+          "id": "914e0ea41f52b5a3cf7a658acaee91e19413c74b399523f0545c3440c7c508a7",
+          "text": "Automation paused: Build or runner setup failed. Inspect the attached CI evidence before resuming. Resolve the cause, then resume this Jira key from the Ullavox delivery controller.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48425480958"
+        }
       ]
     }
   }
