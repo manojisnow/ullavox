@@ -3,7 +3,7 @@
   "items": {
     "ULLVX-1": {
       "key": "ULLVX-1",
-      "status": "blocked",
+      "status": "queued",
       "plan_source": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
       "issue": {
         "key": "ULLVX-1",
@@ -18,7 +18,7 @@
       },
       "agent_tasks": 5,
       "ai_credits": 52.15100499999999,
-      "revisions": 0,
+      "revisions": 1,
       "jira_event": "fffbb937d4a14814fbb2351ae452b95267d3834ec6b731e103caf12549bc0cf7",
       "completed_tasks": [
         {
@@ -82,7 +82,6 @@
       "plan_head": "12ee3b05e49077a8eb98eb6c773f37b6286fa6a9",
       "plan_pr": 52,
       "jira_sync_error": "ACLI returned invalid JSON for comment list",
-      "blocked_stage": "validating",
       "resumes": 1,
       "planning_main_updates": [
         {
@@ -3675,7 +3674,6 @@
       },
       "code_head": "f9194c98c5df7d3627037e0669eebbbf40a9f38d",
       "code_pr": 54,
-      "blocked_reason": "Build or runner setup failed. Inspect the attached CI evidence before resuming.",
       "implementation_main_updates": [
         {
           "previous": "624b7814aa095e24fa39d14b6097abfcd1ec8b0b",
@@ -3689,7 +3687,11 @@
           "id": "914e0ea41f52b5a3cf7a658acaee91e19413c74b399523f0545c3440c7c508a7",
           "text": "Automation paused: Build or runner setup failed. Inspect the attached CI evidence before resuming. Resolve the cause, then resume this Jira key from the Ullavox delivery controller.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48425480958"
         }
-      ]
+      ],
+      "feedback": "{\"reviews\": [\"\\u201cResolve the CI failures while preserving the approved behavior.\\u201d\"], \"comments\": []}",
+      "next_role": "engineer",
+      "handled_review": 6283480463,
+      "feedback_since": "2026-12-10T16:02:09Z"
     }
   }
 }
