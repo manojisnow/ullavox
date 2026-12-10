@@ -19,7 +19,7 @@
       "agent_tasks": 9,
       "ai_credits": 96.86548499999996,
       "revisions": 1,
-      "jira_event": "4cc315c7acd021d93c8940bf51b2ad5c908b71cb13461f7a904834cb15b00997",
+      "jira_event": "4c46f54805452d4033b2e66f01c2f630a08ba0fca2427019b1554293e2829e25",
       "completed_tasks": [
         {
           "id": "75c307dca8dd4414ba3f7fbec2e59fa4",
@@ -3739,10 +3739,6 @@
         }
       ],
       "jira_pending_events": [
-        {
-          "id": "4c46f54805452d4033b2e66f01c2f630a08ba0fca2427019b1554293e2829e25",
-          "text": "QE assessment completed. Independent peer review started.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48590434761"
-        },
         {
           "id": "9756a2ee3bd61fe399111c58a330ecc9dee488b15ef62380894c737dfacd77a2",
           "text": "Implementation ready for human review. Review the evidence, complete manual tests, and give QE signoff before merging.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48590434761"
