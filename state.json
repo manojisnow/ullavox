@@ -125,7 +125,6 @@
       },
       "plan_head": "12ee3b05e49077a8eb98eb6c773f37b6286fa6a9",
       "plan_pr": 52,
-      "jira_sync_error": "ACLI returned invalid JSON for comment list",
       "resumes": 1,
       "planning_main_updates": [
         {
