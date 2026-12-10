@@ -19,7 +19,7 @@
       "agent_tasks": 9,
       "ai_credits": 96.86548499999996,
       "revisions": 1,
-      "jira_event": "9756a2ee3bd61fe399111c58a330ecc9dee488b15ef62380894c737dfacd77a2",
+      "jira_event": "3484d4f4a8e81fa0ad8cc66ea26d55fe34672bf2cd6a07ceb4ff9610d7dd9c69",
       "completed_tasks": [
         {
           "id": "75c307dca8dd4414ba3f7fbec2e59fa4",
@@ -3738,12 +3738,7 @@
           "verified_against_main": "42eea2f4cbb713b41758be83fb6a183551122abb"
         }
       ],
-      "jira_pending_events": [
-        {
-          "id": "3484d4f4a8e81fa0ad8cc66ea26d55fe34672bf2cd6a07ceb4ff9610d7dd9c69",
-          "text": "Implementation merged after the required delivery gates passed.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48590434761"
-        }
-      ],
+      "jira_pending_events": [],
       "feedback": "{\"reviews\": [\"\\u201cResolve the CI failures while preserving the approved behavior.\\u201d\"], \"comments\": []}",
       "handled_review": 6283480463,
       "feedback_since": "2026-12-10T16:02:09Z",
