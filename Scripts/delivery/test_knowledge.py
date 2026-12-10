@@ -2,6 +2,7 @@
 
 from datetime import date
 import io
+import re
 from pathlib import Path
 import shutil
 import tarfile
@@ -53,7 +54,13 @@ class KnowledgeTests(unittest.TestCase):
             root = Path(folder).resolve()
             materialize(root, baseline)
             path = root / 'docs/knowledge/contracts/conversations.md'
-            path.write_text(path.read_text().replace('no maximum title length', 'a reviewed title limit'))
+            original = path.read_text()
+            reference = 'b' * 40 if re.search(r'^Reviewed-source: `a{40}`$', original, re.M) else 'a' * 40
+            updated, count = re.subn(r'^Reviewed-source: `[0-9a-f]{40}`$',
+                                     'Reviewed-source: `' + reference + '`', original, flags=re.M)
+            self.assertEqual(count, 1)
+            self.assertNotEqual(updated, original)
+            path.write_text(updated)
             patch_text = collect_patch(baseline, root, 'engineer')
             self.assertEqual(patch_paths(patch_text), ['docs/knowledge/contracts/conversations.md'])
             self.assertEqual(implementation_diff(patch_text), patch_text)
