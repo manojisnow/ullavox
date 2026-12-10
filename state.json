@@ -3,7 +3,7 @@
   "items": {
     "ULLVX-1": {
       "key": "ULLVX-1",
-      "status": "validating",
+      "status": "queued",
       "plan_source": "321ada9dc8d55d96eecba4cb30c83f7289a96bb1",
       "issue": {
         "key": "ULLVX-1",
@@ -153,8 +153,8 @@
       },
       "ci_retries": 0,
       "evidence": {
-        "run": 48425480958,
-        "url": "https://github.com/manojisnow/ullavox/actions/runs/48425480958",
+        "run": 48590434761,
+        "url": "https://github.com/manojisnow/ullavox/actions/runs/48590434761",
         "reports": [
           {
             "version": 1,
@@ -1331,21 +1331,21 @@
           },
           {
             "version": 1,
-            "source_sha": "624b7814aa095e24fa39d14b6097abfcd1ec8b0b",
+            "source_sha": "25f025d0c92cf4cac644e4a7a59aa43b87893a25",
             "mode": "proposed",
-            "check_id": "95bde71370114d728a85bb6d730dfd90",
+            "check_id": "b7137e9181ad4064b4e71423e7447a36",
             "profile": "java25-maven-knowledge-v2",
-            "status": "build-failure",
-            "failure_kind": "build",
+            "status": "pass",
+            "failure_kind": "none",
             "retryable": false,
-            "reason": "Maven verify failed; inspect build and quality reports",
-            "phase": "verify",
+            "reason": "Maven verify and JUnit evidence passed",
+            "phase": "complete",
             "phases": [
               {
                 "name": "verify",
-                "exit_code": 1,
+                "exit_code": 0,
                 "timed_out": false,
-                "seconds": 32.58,
+                "seconds": 42.17,
                 "limit_seconds": 600
               }
             ],
@@ -2520,11 +2520,14 @@
               "pages": 14,
               "words": 3439
             },
-            "duration_seconds": 34.17
+            "quality_errors": [],
+            "last_test": "com.example.chatapp.ConversationControllerTest",
+            "duration_seconds": 42.32
           }
         ],
-        "source_sha": "624b7814aa095e24fa39d14b6097abfcd1ec8b0b",
-        "baseline_url": "https://github.com/manojisnow/ullavox/actions/runs/48422943947"
+        "source_sha": "25f025d0c92cf4cac644e4a7a59aa43b87893a25",
+        "baseline_url": "https://github.com/manojisnow/ullavox/actions/runs/48422943947",
+        "baseline_tests_preserved": true
       },
       "baseline_evidence": {
         "report": {
@@ -3733,7 +3736,8 @@
       ],
       "feedback": "{\"reviews\": [\"\\u201cResolve the CI failures while preserving the approved behavior.\\u201d\"], \"comments\": []}",
       "handled_review": 6283480463,
-      "feedback_since": "2026-12-10T16:02:09Z"
+      "feedback_since": "2026-12-10T16:02:09Z",
+      "next_role": "qe-assess"
     }
   }
 }
