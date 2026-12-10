@@ -2,7 +2,7 @@
 
 Status: Current
 Reviewed: 2026-12-09
-Reviewed-source: `3b19d8355ebd771aca4539848f631a007a476057`
+Reviewed-source: `4dca2819d147b2bfb9ef97c56f98c9dc12d65960`
 
 Verification demonstrates the behavior actually exercised at the recorded
 revision. Historical test counts, model answers and screenshots are not proof
@@ -39,6 +39,16 @@ Live model/provider and browser checks are explicit supplementary acceptance,
 recorded with revision, exercised scenarios and limitations. Use disposable data;
 existing user data is not a test fixture. Feature PRs disclose manual cases before
 human QE signoff. Relevant contract/decision updates are reviewed with code.
+
+## Rename coverage
+
+`ConversationControllerTest` covers CONV-2 with standalone MockMvc, a Jakarta
+validator, existing exception advice and a mocked service. Cases cover 120/121
+code-point boundaries, padding, supplementary characters, combining marks,
+`trim()` versus `strip()`, empty values and validation before lookup.
+`ConversationServiceTest` uses the existing isolated SQLite fixture with real
+controller/service calls, flushing and clearing before reloading persisted titles.
+Execution results belong to revision-bound CI evidence, not this coverage inventory.
 
 ## Evidence
 
