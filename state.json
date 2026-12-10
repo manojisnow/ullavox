@@ -19,7 +19,7 @@
       "agent_tasks": 9,
       "ai_credits": 96.86548499999996,
       "revisions": 1,
-      "jira_event": "418bcb492e98f709cf9dc6ad69a5d7dacd72c3934983b3bb0c617bff28948d32",
+      "jira_event": "fc6c522d5017ec8b31a1248934788eaf7702aa215b51572b447beb6808e7cc40",
       "completed_tasks": [
         {
           "id": "75c307dca8dd4414ba3f7fbec2e59fa4",
@@ -3739,10 +3739,6 @@
         }
       ],
       "jira_pending_events": [
-        {
-          "id": "fc6c522d5017ec8b31a1248934788eaf7702aa215b51572b447beb6808e7cc40",
-          "text": "Implementation PR opened. Automated tests are being added.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48425480958"
-        },
         {
           "id": "b254f773fbf51de92a4111105bb0c0b7fedb891350f5fe82f1c583abcd4eab4d",
           "text": "Implementation tests are running against the validated baseline.\n\nPlan: https://github.com/manojisnow/ullavox/pull/52\nImplementation: https://github.com/manojisnow/ullavox/pull/54\nTest evidence: https://github.com/manojisnow/ullavox/actions/runs/48425480958"
