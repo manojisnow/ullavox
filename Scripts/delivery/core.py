@@ -281,13 +281,22 @@ class Jira:
                 raise DeliveryError('ACLI rejected an unsupported search field; update controller field selection')
             raise DeliveryError('ACLI Jira operation failed; verify configured access and request configuration')
         require(len(result.stdout) <= 2_000_000, 'ACLI response exceeds limit')
-        return json.loads(result.stdout) if result.stdout.strip() else None
+        # Mutation acknowledgements are not consumed as API objects. A successful
+        # CLI command may print a human-readable acknowledgement or no body.
+        if args[0] == 'transition' or args[:2] == ('comment', 'create'):
+            return None
+        operation = 'comment list' if args[:2] == ('comment', 'list') else args[0]
+        require(bool(result.stdout.strip()), 'ACLI returned no JSON for ' + operation)
+        try:
+            return json.loads(result.stdout)
+        except ValueError:
+            raise DeliveryError('ACLI returned invalid JSON for ' + operation) from None
 
     @staticmethod
     def rows(value, field):
         if isinstance(value, list):
             return value
-        require(isinstance(value, dict) and isinstance(value.get(field), list), 'Unsupported ACLI response shape')
+        require(isinstance(value, dict) and isinstance(value.get(field), list), 'Unsupported ACLI ' + field + ' response shape')
         require(value.get('isLast', True) is True and
                 (not value.get('total') or value['total'] == len(value[field])), 'ACLI returned incomplete pagination')
         return value[field]
@@ -308,7 +317,14 @@ class Jira:
     def transition(self, key, target):
         issue_key(key)
         require(target in ('In Progress', 'In Review', 'In Validation', 'Done'), 'Unsupported Jira status')
-        current = self.command('view', key, '--fields', 'status', '--json')['fields']['status']
+        # Use the same issue-envelope schema already exercised by intake search.
+        rows = self.rows(self.command('search', '--jql', 'key = ' + key, '--fields',
+                                      'key,status', '--limit', '2', '--json'), 'issues')
+        require(len(rows) == 1 and isinstance(rows[0], dict) and rows[0].get('key') == key,
+                'ACLI status search needs one exact issue')
+        current = rows[0].get('fields', {}).get('status')
+        require(isinstance(current, dict) and isinstance(current.get('name'), str),
+                'ACLI issue status response is missing its status name')
         if current['name'] == target:
             return
         require(current.get('statusCategory', {}).get('key') != 'done', 'Completed Jira items cannot be reopened')
@@ -322,6 +338,7 @@ class Jira:
         marker = 'Delivery event: ' + event if event else None
         if marker:
             comments = self.rows(self.command('comment', 'list', '--key', key, '--paginate', '--json'), 'comments')
+            require(all(isinstance(c, dict) for c in comments), 'ACLI comment list contains unsupported entries')
             if any(marker in adf_text(c.get('body')) for c in comments):
                 return
         self.command('comment', 'create', '--key', key, '--body', text + ('\n\n' + marker if marker else ''), '--json')
@@ -346,7 +363,7 @@ def task_evidence(record, role):
     value['reports'] = []
     for report in evidence.get('reports', []):
         summary = {k: report[k] for k in ('mode', 'source_sha', 'status', 'passed', 'failed', 'skipped',
-                   'reason', 'phase', 'build_errors', 'failure_lines', 'count_scope') if k in report}
+                   'reason', 'phase', 'build_errors', 'quality_errors', 'last_test', 'failure_lines', 'count_scope') if k in report}
         tests = report.get('tests', [])
         if role in ('engineer', 'qe-tests') or (report.get('mode') == 'baseline'
                                                 and evidence.get('baseline_tests_preserved')):

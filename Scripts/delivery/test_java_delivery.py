@@ -74,6 +74,12 @@ class JavaEvidenceTests(unittest.TestCase):
                 code = ci.run()
             return code, json.loads((evidence / 'summary.json').read_text())
 
+    def test_quality_diagnostics_keep_actionable_rules_without_raw_log_text(self):
+        log = "[ERROR] The following files had format violations:\n[ERROR]     src/main/java/Example.java\nprivate unrelated output"
+        errors = ci.quality_diagnostics(log)
+        self.assertEqual(errors, ['Spotless formatting violations', 'Affected file: backend/chatapp/src/main/java/Example.java'])
+        self.assertEqual(ci.quality_diagnostics('unrelated output'), [])
+
     def test_maven_and_xml_must_both_pass(self):
         code, report = self.harness()
         self.assertEqual(code, 0)
@@ -178,12 +184,12 @@ class JiraCLITests(unittest.TestCase):
     def test_transition_skips_current_status_and_never_reopens_done(self):
         jira = self.adapter()
         for status, category in (('In Review', 'indeterminate'), ('Done', 'done')):
-            with patch.object(jira, 'command', return_value={'fields': {'status': {'name': status, 'statusCategory': {'key': category}}}}) as command:
+            with patch.object(jira, 'command', return_value=[{'key': 'ULLVX-1', 'fields': {'status': {'name': status, 'statusCategory': {'key': category}}}}]) as command:
                 if status == 'Done':
                     with self.assertRaises(DeliveryError): jira.transition('ULLVX-1', 'In Review')
                 else: jira.transition('ULLVX-1', 'In Review')
                 self.assertEqual(command.call_count, 1)
-        with patch.object(jira, 'command', side_effect=[{'fields': {'status': {'name': 'To Do'}}}, {}]) as command:
+        with patch.object(jira, 'command', side_effect=[[{'key': 'ULLVX-1', 'fields': {'status': {'name': 'To Do'}}}], None]) as command:
             jira.transition('ULLVX-1', 'In Progress')
             self.assertEqual(command.call_args.args, ('transition', '--key', 'ULLVX-1', '--status', 'In Progress', '--yes', '--json'))
 

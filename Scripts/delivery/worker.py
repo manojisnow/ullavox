@@ -14,6 +14,7 @@ import tarfile
 from core import (CODE_ROOTS, DeliveryError, DOCS, GitHub, ROLES, STATE_BRANCH, commit_sha,
                   issue_key, knowledge_path, patch_paths, require, safe_path, task_id, validate_documents)
 from knowledge import reading_manifest, validate_page, validate_pages
+from java_format import VERSION as FORMATTER_VERSION, formatting_scope, format_java_files, prepare_formatter
 
 ROOT = Path('/tmp/gh-aw/agent/delivery')
 
@@ -87,7 +88,7 @@ def prepare():
             'Only the configured controller App can dispatch worker tasks')
     trusted = Path(os.environ['RUNNER_TEMP']) / 'gh-aw/delivery-trusted'
     trusted.mkdir(parents=True, exist_ok=True)
-    for name in ('core.py', 'worker.py', 'knowledge.py'):
+    for name in ('core.py', 'worker.py', 'knowledge.py', 'java_format.py'):
         shutil.copyfile(Path(__file__).parent / name, trusted / name)
     shutil.copyfile('.github/workflows/shared/roles/' + task['role'] + '.md', trusted / 'role.md')
     (trusted / 'task.json').write_text(json.dumps(task))
@@ -99,13 +100,19 @@ def prepare():
     baseline = source_snapshot(gh.get('tarball/' + task['source_sha'], binary=True), ROOT / 'source', task['key'])
     (trusted / 'baseline.json').write_text(json.dumps(baseline))
     (ROOT / 'knowledge.json').write_text(json.dumps(reading_manifest(task['role'], baseline, task['source_sha'])))
+    feature_paths = []
+    if task['role'] in ('engineer', 'qe-tests'):
+        prepare_formatter(trusted, ROOT / 'source')
     # Reviewers inspect the full implementation against the approved planning merge.
     base = task.get('approved_plan')
     if base:
         commit_sha(base)
         diff = gh.get('compare/' + base + '...' + task['source_sha'], binary=True,
                       accept='application/vnd.github.diff').decode('utf-8')
-        (ROOT / 'implementation.diff').write_text(implementation_diff(diff))
+        code_diff = implementation_diff(diff)
+        (ROOT / 'implementation.diff').write_text(code_diff)
+        feature_paths = patch_paths(code_diff) if code_diff else []
+    (trusted / 'format-scope.json').write_text(json.dumps(feature_paths))
     print('Prepared ' + task['key'] + ' role ' + task['role'] + ' at the assigned source revision')
 
 
@@ -183,10 +190,17 @@ def collect():
     validate_documents(role, outputs)
     baseline = json.loads((trusted / 'baseline.json').read_text())
     patch = collect_patch(baseline, ROOT / 'source', role)
+    formatted = []
+    if role in ('engineer', 'qe-tests'):
+        feature_paths = json.loads((trusted / 'format-scope.json').read_text())
+        scope = formatting_scope(patch_paths(patch) if patch else [], feature_paths, role)
+        formatted = format_java_files(ROOT / 'source', role, scope, trusted / 'google-java-format')
+        patch = collect_patch(baseline, ROOT / 'source', role)
     require(role != 'engineer' or patch or 'Status: Blocked' in outputs['implementation.md'],
             'Engineer must supply a code change or explicitly report a blocker')
     result = {k: task[k] for k in ('id', 'key', 'role', 'source_sha', 'control_sha')}
-    result.update({'version': 1, 'documents': outputs, 'patch': patch})
+    result.update({'version': 1, 'documents': outputs, 'patch': patch,
+                   'formatting': {'version': FORMATTER_VERSION, 'normalized_files': formatted}})
     destination = trusted / 'result'
     destination.mkdir(exist_ok=True)
     (destination / 'result.json').write_text(json.dumps(result))

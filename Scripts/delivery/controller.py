@@ -70,7 +70,8 @@ class Controller:
 
     def block(self, record, reason):
         reason = reason.encode()[:3000].decode(errors='ignore')
-        record['blocked_stage'] = record['status']
+        if record['status'] != 'blocked':
+            record['blocked_stage'] = record['status']
         if record.get('task'):
             record['resume_role'] = record['task']['role']
         record['status'] = 'blocked'
@@ -84,6 +85,10 @@ class Controller:
                 'with this Jira key and action `resume`. No automatic paid retries are made.')
 
     def queue(self, record, role):
+        if role == 'engineer' and record.get('declared_block_role') == 'engineer':
+            record['feedback'] = safe_text(record.get('feedback', '') + '\n\nPrior engineering blocker:\n' +
+                                           record.get('blocked_reason', ''), 50000)
+        record.pop('declared_block_role', None)
         record['status'] = 'queued'
         record['next_role'] = role
         record.pop('task', None)
@@ -284,11 +289,16 @@ class Controller:
         elif role in ('engineer', 'qe-tests'):
             if role == 'engineer' and not value.get('patch'):
                 require('Status: Blocked' in docs['implementation.md'], 'Engineer supplied no implementation')
+                record.pop('pending_worker', None)
+                record['resume_role'] = 'engineer'
+                record['declared_block_role'] = 'engineer'
                 self.block(record, docs['implementation.md'][:3000])
                 return
             self.apply_patch(record, task, value.get('patch', ''), docs)
             record['code_pr'] = self.pr(record, False)
             if role == 'engineer':
+                self.gh.comment(record['code_pr'], 'engineering-update',
+                                'Engineering update for `' + record['code_head'] + '`\n\n' + docs['implementation.md'])
                 self.queue(record, 'qe-tests')
             else:
                 self.start_ci(record)
@@ -333,6 +343,9 @@ class Controller:
         self.save()
 
     def revise(self, record, feedback, planning=False, start_role='analyst'):
+        if not planning and record['status'] == 'queued' and record.get('next_role') == 'engineer':
+            record['feedback'] = safe_text(record.get('feedback', '') + '\n\n' + feedback, 50000)
+            return
         rounds = record.get('revisions', 0) + 1
         require(rounds <= 2, 'Two automatic revision rounds reached; human intervention required')
         record['revisions'] = rounds
@@ -375,7 +388,7 @@ class Controller:
                             r['mode'] + ': ' + str(r.get('passed', 0)) + ' passed, ' +
                             str(r.get('failed', 0)) + ' failed, ' + str(r.get('skipped', 0)) + ' skipped; ' +
                             r.get('status', 'missing') + '\n' + r.get('reason', '') + '\n' +
-                            '\n'.join(r.get('build_errors', [])[:6]) for r in values) +
+                            '\n'.join((r.get('build_errors', []) + r.get('quality_errors', []))[:6]) for r in values) +
                         ('\n\nBaseline evidence: ' + record['baseline_evidence']['url']
                          if mode == 'proposed' else '') +
                         '\n\nDownload the JUnit XML reports for detailed test results and attachments.')
@@ -411,31 +424,44 @@ class Controller:
                     'Proposed tests removed, renamed, or skipped passing baseline cases; reconcile with a human')
             record['evidence']['baseline_tests_preserved'] = True
             self.queue(record, 'qe-assess')
-        elif proposed.get('status') == 'test-failure' or proposed.get('build_errors'):
+        elif proposed.get('status') in ('test-failure', 'build-failure', 'validation-timeout') or proposed.get('build_errors'):
             # Only the failed revision's diagnostics are needed for a code repair.
             self.revise(record, 'Repair this approved-scope build/test failure: ' + json.dumps({
                 'source_sha': record['ci_head'], 'url': record['evidence']['url'],
                 'status': proposed['status'], 'build_errors': proposed.get('build_errors', []),
+                'quality_errors': proposed.get('quality_errors', []), 'last_test': proposed.get('last_test'),
                 'phase': proposed.get('phase'), 'failure_lines': proposed.get('failure_lines', []),
                 'failed_tests': [t for t in proposed.get('tests', []) if t['result'] != 'Passed'][:30]}))
         else:
             self.block(record, 'Build or runner setup failed. Inspect the attached CI evidence before resuming.')
         self.save()
 
-    def review(self, record, planning):
+    def review(self, record, planning, revision_only=False):
         number = record['plan_pr' if planning else 'code_pr']
         pr = self.gh.get('pulls/' + str(number))
+        if revision_only and (pr.get('merged') or pr.get('state') != 'open'):
+            return
         head = record['plan_head' if planning else 'code_head']
         if pr['head']['sha'] != head:
-            require(planning, 'PR branch changed outside the controller; reconcile it manually')
+            require(planning or (revision_only and record['status'] == 'blocked'),
+                    'PR branch changed outside the controller; reconcile it manually')
+            branch = 'delivery/' + ('plan/' if planning else 'implement/') + record['key']
             require(pr['head'].get('repo', {}).get('full_name') == self.gh.repo
-                    and pr['head'].get('ref') == 'delivery/plan/' + record['key']
+                    and pr['head'].get('ref') == branch
                     and pr['base'].get('repo', {}).get('full_name') == self.gh.repo
-                    and pr['base'].get('ref') == 'main', 'Planning PR repository or branch changed')
-            updates = clean_main_merges(self.gh, head, pr['head']['sha'], self.control, record['key'])
-            record['plan_head'] = head = commit_sha(pr['head']['sha'])
-            record['plan_source'] = updates[-1]['main_parent']
-            record.setdefault('planning_main_updates', []).extend(updates)
+                    and pr['base'].get('ref') == 'main', 'Delivery PR repository or branch changed')
+            updates = clean_main_merges(self.gh, head, pr['head']['sha'], self.control, record['key'],
+                                        infrastructure_only=not planning)
+            head = commit_sha(pr['head']['sha'])
+            if planning:
+                record['plan_head'] = head
+                record['plan_source'] = updates[-1]['main_parent']
+                record.setdefault('planning_main_updates', []).extend(updates)
+            else:
+                record['code_head'] = head
+                record.setdefault('implementation_main_updates', []).extend(updates)
+                for name in ('ready_head', 'qe', 'peer'):
+                    record.pop(name, None)
             self.save()
         reviews, permitted = self.authorized_reviews(number)
         approved = approved_review(reviews, head, permitted)
@@ -455,9 +481,14 @@ class Controller:
             record['status'] = 'closed'
             self.save()
             return
-        changes = [r for r in reviews if r.get('state') == 'CHANGES_REQUESTED'
-                   and r.get('commit_id') == head and r.get('user', {}).get('login') in permitted
-                   and r['id'] > record.get('handled_review', 0)]
+        latest = {}
+        for review in reviews:
+            login = review.get('user', {}).get('login')
+            if (login in permitted and review.get('user', {}).get('type') == 'User'
+                    and review.get('state') in ('APPROVED', 'CHANGES_REQUESTED', 'DISMISSED')):
+                latest[login] = review
+        changes = [r for r in latest.values() if r.get('state') == 'CHANGES_REQUESTED'
+                   and r.get('commit_id') == head and r['id'] > record.get('handled_review', 0)]
         if not changes:
             return
         comments = self.gh.pages('issues/' + str(number) + '/comments')
@@ -467,10 +498,12 @@ class Controller:
                     and c.get('user', {}).get('type') == 'User'
                     and c.get('created_at', '') >= record.get('feedback_since', '')][-50:]
         feedback = json.dumps({'reviews': [r.get('body', '') for r in changes], 'comments': selected})
-        record['handled_review'] = max(r['id'] for r in changes)
-        record['feedback_since'] = max(r.get('submitted_at', '') for r in changes)
         start_role = planning_revision_role(record['key'], changes, selected) if planning else 'analyst'
         self.revise(record, feedback, planning, start_role=start_role)
+        record['handled_review'] = max(r['id'] for r in changes)
+        record['feedback_since'] = max(r.get('submitted_at', '') for r in changes)
+        for name in ('blocked_reason', 'blocked_stage', 'resume_role', 'ready_head', 'qe', 'peer'):
+            record.pop(name, None)
         self.save()
         self.gh.comment(number, 'status', 'Revision requested. The responsible agent is updating this PR; '
                         'wait for the new planning or implementation review-ready status before approving or merging.')
@@ -498,8 +531,28 @@ class Controller:
                 if self.release_capacity_failure(record, matches[0]):
                     return
                 self.accept_ci(record, matches[0])
+                # Current-head human feedback takes precedence over spending on
+                # assessment/review. Batch it into an already queued CI repair.
+                if (record['status'] == 'queued' and record.get('next_role') in ('engineer', 'qe-assess')
+                        and record.get('code_pr') and record.get('code_head')):
+                    self.review(record, False, revision_only=True)
         elif record['status'] in ('planning-review', 'implementation-review'):
             self.review(record, record['status'] == 'planning-review')
+        elif (record['status'] == 'blocked' and (record.get('blocked_stage') in ('validating', 'implementation-review')
+                  or (record.get('blocked_stage') == 'working' and record.get('declared_block_role') == 'engineer'))
+              and record.get('approved_plan') and record.get('code_pr') and record.get('code_head')
+              and not record.get('pending_worker') and not record.get('task')
+              and record.get('ci_mode') != 'baseline'
+              and not any(r.get('mode') == 'baseline' and r.get('status') != 'pass'
+                          for r in record.get('evidence', {}).get('reports', []))):
+            # Never cancel or race an active validation job to service a review.
+            if record.get('ci_id'):
+                runs = [r for r in self.runs('delivery-ci.yml')
+                        if r['display_title'] == 'Delivery CI ' + record['ci_id']]
+                require(len(runs) <= 1, 'Duplicate validation runs require human reconciliation')
+                if not runs or runs[0]['status'] != 'completed':
+                    return
+            self.review(record, False, revision_only=True)
 
     def intake(self):
         # One work item at a time for the pilot, including time waiting for human review.
@@ -551,6 +604,8 @@ class Controller:
         elif status == 'delivered':
             target, text = 'Done', 'Implementation merged after the required delivery gates passed.'
         elif status == 'blocked':
+            target = {'validating': 'In Validation', 'planning-review': 'In Review',
+                      'implementation-review': 'In Review'}.get(record.get('blocked_stage'))
             text = 'Automation paused: ' + record.get('blocked_reason', 'Human input required.')
             text += ' Resolve the cause, then resume this Jira key from the Ullavox delivery controller.'
         elif status == 'closed':
@@ -577,10 +632,21 @@ class Controller:
         # retries on reconciliation without blocking or redispatching an agent.
         try:
             event, target, text = self.jira_milestone(record)
-            if record.get('jira_event') != event:
-                self.jira.announce(record['key'], text, event=event)
-                record['jira_event'] = event
+            pending = record.setdefault('jira_pending_events', [])
+            if record.get('jira_event') != event and not any(e['id'] == event for e in pending):
+                require(len(pending) < 100, 'Jira reporting backlog reached its event limit')
+                pending.append({'id': event, 'text': text})
                 self.save()
+            # Persist milestones before delivery so a Jira outage cannot erase
+            # intermediate phases. A remote marker makes replay idempotent.
+            for _ in range(min(len(pending), 10)):
+                message = pending[0]
+                self.jira.announce(record['key'], message['text'], event=message['id'])
+                record['jira_event'] = message['id']
+                pending.pop(0)
+                self.save()
+            if pending:
+                return
             if target:
                 self.jira.transition(record['key'], target)
             if record.pop('jira_sync_error', None):
