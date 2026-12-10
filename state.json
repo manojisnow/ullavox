@@ -3673,9 +3673,17 @@
         "url": "https://github.com/manojisnow/ullavox/actions/runs/48422943947",
         "control_sha": "e2725dc5a06517e6e91a734f97094eea1677ea02"
       },
-      "code_head": "624b7814aa095e24fa39d14b6097abfcd1ec8b0b",
+      "code_head": "f9194c98c5df7d3627037e0669eebbbf40a9f38d",
       "code_pr": 54,
-      "blocked_reason": "Build or runner setup failed. Inspect the attached CI evidence before resuming."
+      "blocked_reason": "Build or runner setup failed. Inspect the attached CI evidence before resuming.",
+      "implementation_main_updates": [
+        {
+          "previous": "624b7814aa095e24fa39d14b6097abfcd1ec8b0b",
+          "head": "f9194c98c5df7d3627037e0669eebbbf40a9f38d",
+          "main_parent": "42eea2f4cbb713b41758be83fb6a183551122abb",
+          "verified_against_main": "42eea2f4cbb713b41758be83fb6a183551122abb"
+        }
+      ]
     }
   }
 }
